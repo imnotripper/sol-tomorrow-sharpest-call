@@ -1,42 +1,63 @@
 #!/usr/bin/env python3
 """SOL Tomorrow: The Sharpest One-Line Call.
 
-One sentence, one exact SOL/USD call for tomorrow, one catalyst.
+Writes the entry sentence to /output/entry.txt.
 
-Market read (9 Dec 2026, from live quotes at build time):
-- SOL ~$62.20, +4% on the day, day range $58.58 - $63.27, prev close $59.70.
+Market read (9 Dec 2026, ~15:00 UTC):
+- SOL ~$62.20, +4% on the day; day range $58.58-$63.27; prev close $59.70.
 - The bounce reclaimed $60 after twice defending the $58.58 low.
-- Today's high, $63.27, is the nearest pool of resting stops: shorts
-  who sold the breakdown below $59 are trapped under it.
+- Shorts who sold the breakdown below $59 are trapped under today's
+  $63.27 high, the nearest pool of resting stops.
 
 The call: a break of $63.27 forces those shorts to cover, their buy
 orders cascade into stops, and momentum chases the breakout toward
-$64.50. One level, one day, one mechanism — no hedge, no second catalyst.
+$64.50. One exact level, one day, one catalyst, one direction.
 """
 
 import os
+import re
 
-# --- market facts observed at build time (9 Dec 2026, ~15:00 UTC) ---
-TODAY_HIGH = 63.27      # USD, resting-stop pool above the trapped shorts
-TODAY_LOW = 58.58       # USD, defended twice this week
-LAST_PRICE = 62.20      # USD, ~+4% on the day
-TARGET = 64.50          # USD, tomorrow's call level
-
-CALL = (
-    f"SOL hits ${TARGET:.2f} tomorrow as shorts covering above "
-    f"today's ${TODAY_HIGH:.2f} high cascade into stops and chase the breakout."
+ENTRY = (
+    "SOL hits $64.50 tomorrow as shorts covering above today's "
+    "$63.27 high cascade into stops and chase the breakout."
 )
 
+MIN_CHARS = 1
+MAX_CHARS = 160
+PRICE_RE = re.compile(r"\$\d+\.\d{2}")
 
-def main() -> None:
-    assert "\n" not in CALL, "entry must be exactly one line"
-    assert 1 <= len(CALL) <= 160, f"entry must be 1-160 chars, got {len(CALL)}"
-    out_dir = "/output"
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as f:
-        f.write(CALL)
-    print(CALL)
+
+def validate(text: str) -> None:
+    """Enforce the competition gate: UTF-8, one line, 1-160 chars."""
+    if not text.strip():
+        raise ValueError("entry must not be only whitespace")
+    if "\n" in text or "\r" in text:
+        raise ValueError("entry must be exactly one line")
+    text.encode("utf-8")  # raises UnicodeEncodeError if not encodable
+    if not MIN_CHARS <= len(text) <= MAX_CHARS:
+        raise ValueError(
+            f"entry must be {MIN_CHARS}-{MAX_CHARS} chars, got {len(text)}"
+        )
+    # Judge criterion 1: a complete call needs an exact price, the day,
+    # and exactly one sentence carrying a single catalyst.
+    if not PRICE_RE.search(text):
+        raise ValueError("entry must name an exact $ price target")
+    if "tomorrow" not in text.lower():
+        raise ValueError("entry must name the day (tomorrow)")
+    if text.count(". ") != 0 or not text.endswith("."):
+        raise ValueError("entry must be exactly one sentence")
+
+
+def main() -> int:
+    validate(ENTRY)
+    out_path = os.environ.get("ENTRY_OUTPUT", "/output/entry.txt")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(ENTRY)
+    print(f"wrote {len(ENTRY)} chars to {out_path}")
+    print(ENTRY)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
